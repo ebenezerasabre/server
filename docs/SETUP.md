@@ -71,6 +71,26 @@ createdb home
 
 The `sensor_data` table is created automatically the first time the server starts.
 
+## ESP32 wiring
+
+| Sensor | Measures | Connection |
+|---|---|---|
+| BMP280 module | temperature (°C), pressure (hPa) | I2C: SDA → GPIO 21, SCL → GPIO 22, VCC → 3.3 V. Address 0x76 or 0x77 (the sketch tries both) |
+| MQ-135 module | air quality (ppm, CO2-equivalent) | VCC → 5 V (the heater needs it). AO → 10 kΩ → **GPIO 34**, with 20 kΩ from GPIO 34 to GND, so 5 V at AO becomes 3.3 V at the pin |
+| LDR (GL5528) | light (lux, approximate) | 3.3 V → LDR → **GPIO 35** → 10 kΩ → GND |
+
+GPIO 34 and 35 are ADC1 pins; ADC2 pins can't be read while Wi-Fi is on. The outputs on GPIO 32, 33, 12, 14 and the servo on GPIO 13 are listed in the README.
+
+### Calibrating the MQ-135
+
+The sensor needs a 24–48 hour burn-in the first time, and a few minutes of warm-up after each power-on. To calibrate:
+
+1. Leave it running in fresh outdoor air (about 400 ppm CO2) for 20 minutes.
+2. Work out the sensor resistance Rs = RL × (5 V − Vout) / Vout, where Vout = the pin voltage × 1.5 (the sketch prints nothing extra; measure the pin with a multimeter).
+3. Set `MQ135_R0_KOHM` in the sketch to Rs × 1.56 and upload again. With that R0 the sketch's curve, ppm = 116.6 × (Rs/R0)^−2.769, reads about 400 ppm in fresh air.
+
+The ppm figure is an estimate from the datasheet curve; it tracks changes in air quality well, but it is not a calibrated CO2 meter.
+
 ## Node.js server
 
 ```bash
