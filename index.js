@@ -1,7 +1,7 @@
 const express = require('express');
 const mqtt = require('mqtt');
 const app = express();
-const port = 3000;
+const port = Number(process.env.PORT) || 3000;
 const http = require('http');
 const server = http.createServer(app);
 const path = require('path');
@@ -26,7 +26,7 @@ app.use(express.json());
 app.use('/api', routes);
 
 // MQTT setup
-const mqttClient = mqtt.connect('mqtt://10.0.0.53:1883'); // Use your MQTT broker address
+const mqttClient = mqtt.connect(process.env.MQTT_URL || 'mqtt://localhost:1883'); // the Mosquitto broker (see .env.example)
 mqttClient.on('connect', () => {
     console.log('Connected to MQTT broker');
 
@@ -104,13 +104,16 @@ io.on('connection', (socket) => {
 
     // Handle SensorDataWithinRange requests from the client
     socket.on('searchTimeRange', async (searchTime) => {
-       
+        try {
             // Query the database for sensor data within the specified time range
             const returnData = await sensorModel.getSensorDataWithinRange(searchTime);
-            
+
             // Send the retrieved data back to the client
             socket.emit('recRange', returnData);
-       
+        } catch (err) {
+            console.error('searchTimeRange failed:', err.message);
+            socket.emit('recRange', []);
+        }
     });
 
 

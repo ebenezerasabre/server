@@ -1,8 +1,9 @@
 const pool = require('./db');
 
+// Create the table on first start (does nothing if it already exists).
 const createSensorDataTable = async () => {
     const query = `
-        CREATE TABLE sensor_data (
+        CREATE TABLE IF NOT EXISTS sensor_data (
             id SERIAL PRIMARY KEY,
             timestamp TIMESTAMPTZ DEFAULT NOW(),
             temperature NUMERIC,
@@ -11,6 +12,11 @@ const createSensorDataTable = async () => {
             light_intensity NUMERIC
         );
     `;
+    try {
+        await pool.query(query);
+    } catch (err) {
+        console.error('Could not create the sensor_data table:', err.message);
+    }
 };
 createSensorDataTable();
 
@@ -34,12 +40,20 @@ const getAllSensorData = async () => {
 
   const getSensorDataWithinRange = async (time) => {
     try {
+        // Hours back from now, e.g. { timeStart: 0, timeEnd: 24 } = the last day.
+        // Passed as query parameters, never pasted into the SQL text.
+        const hoursStart = Number(time.timeStart);
+        const hoursEnd = Number(time.timeEnd);
+        if (!Number.isFinite(hoursStart) || !Number.isFinite(hoursEnd)) {
+            throw new Error('timeStart and timeEnd must be numbers of hours');
+        }
         const querySpecificTimeRange = `
             SELECT *
             FROM sensor_data
-            WHERE timestamp BETWEEN NOW() - INTERVAL '${time.timeEnd} hours' AND NOW() - INTERVAL '${time.timeStart} hours';
+            WHERE timestamp BETWEEN NOW() - ($1::float8 * INTERVAL '1 hour') AND NOW() - ($2::float8 * INTERVAL '1 hour')
+            ORDER BY timestamp;
         `;
-        const result = await pool.query(querySpecificTimeRange);
+        const result = await pool.query(querySpecificTimeRange, [hoursEnd, hoursStart]);
         return result.rows;
     
     } catch (err) {
